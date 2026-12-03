@@ -10,16 +10,14 @@ import '../../services/functions_service.dart';
 import '../../widgets/common.dart';
 import 'receipt_screen.dart';
 
-/// Shows local demo status or waits for the server to confirm a real payment.
+/// Displays payment status from Firestore and verifies external gateway checkouts.
 class PaymentStatusScreen extends StatefulWidget {
   final String paymentId;
   final String? checkoutUrl;
-  final Payment? demoPayment;
   const PaymentStatusScreen({
     super.key,
     required this.paymentId,
     this.checkoutUrl,
-    this.demoPayment,
   });
 
   @override
@@ -34,13 +32,11 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   @override
   void initState() {
     super.initState();
-    if (widget.demoPayment == null) {
-      WidgetsBinding.instance.addObserver(this);
-      _poll = Timer.periodic(
-        const Duration(seconds: 8),
-        (_) => _verify(silent: true),
-      );
-    }
+    WidgetsBinding.instance.addObserver(this);
+    _poll = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _verify(silent: true),
+    );
   }
 
   @override
@@ -56,7 +52,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   }
 
   Future<void> _verify({bool silent = false}) async {
-    if (widget.demoPayment != null || _verifying) return;
+    if (_verifying) return;
     _verifying = true;
     try {
       await Api.verifyPayment(widget.paymentId);
@@ -71,44 +67,18 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Payment Status')),
-      body: widget.demoPayment != null
-          ? _paymentView(widget.demoPayment!)
-          : StreamView(
-              stream: Db.payments.doc(widget.paymentId).snapshots(),
-              builder: (context, doc) {
-                final p = Payment.fromDoc(doc);
-                if (p.status != 'pending') _poll?.cancel();
-                return _paymentView(p);
-              },
-            ),
+      body: StreamView(
+        stream: Db.payments.doc(widget.paymentId).snapshots(),
+        builder: (context, doc) {
+          final p = Payment.fromDoc(doc);
+          if (p.status != 'pending') _poll?.cancel();
+          return _paymentView(p);
+        },
+      ),
     );
   }
 
   Widget _paymentView(Payment p) {
-    if (widget.demoPayment != null) {
-      return _result(
-        Icons.science_outlined,
-        AppColors.warning,
-        'Demo payment successful',
-        'This is a local demo only. No money was collected or payment saved to Firebase. Any booking you already submitted remains pending; this does not activate a booking or membership.',
-        [
-          ElevatedButton(
-            onPressed: () => Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ReceiptScreen(paymentId: p.id, demoPayment: p),
-              ),
-            ),
-            child: const Text('VIEW DEMO RECEIPT'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
-            child: const Text('Back to home'),
-          ),
-        ],
-      );
-    }
-
     switch (p.status) {
       case 'paid':
         return _result(

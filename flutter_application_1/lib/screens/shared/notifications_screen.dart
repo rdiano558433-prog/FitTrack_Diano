@@ -7,6 +7,7 @@ import '../../models/app_notification.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/db.dart';
 import '../../widgets/common.dart';
+import '../member/membership_plans_screen.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -90,9 +91,19 @@ class NotificationsScreen extends StatelessWidget {
                   ),
                   subtitle: Text('${n.body}\n${fmtDateTime(n.createdAt)}'),
                   isThreeLine: true,
-                  onTap: () => n.read
-                      ? null
-                      : Db.notifications.doc(n.id).update({'read': true}),
+                  onTap: () {
+                    if (!n.read) {
+                      Db.notifications.doc(n.id).update({'read': true});
+                    }
+                    if (n.type == 'expiry') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MembershipPlansScreen(),
+                        ),
+                      );
+                    }
+                  },
                 ),
               );
             },

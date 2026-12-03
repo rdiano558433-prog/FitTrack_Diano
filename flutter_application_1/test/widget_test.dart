@@ -1,80 +1,56 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:flutter_application_1/models/app_user.dart';
 import 'package:flutter_application_1/screens/auth/login_screen.dart';
-import 'package:flutter_application_1/models/payment.dart';
 import 'package:flutter_application_1/services/auth_service.dart';
-import 'package:flutter_application_1/screens/auth/phone_sign_in_screen.dart';
-import 'package:flutter_application_1/screens/member/payment_status_screen.dart';
+import 'package:flutter_application_1/widgets/membership_qr_card.dart';
 
 void main() {
-  test('Google configuration errors explain the required setup', () {
-    const error = GoogleSignInException(
-      code: GoogleSignInExceptionCode.clientConfigurationError,
-      description: 'serverClientId must be provided on Android',
-    );
-
-    expect(AuthService.friendlyError(error), contains('Web OAuth client ID'));
+  test('AuthService formats credential errors clearly', () {
+    final error = FirebaseAuthException(code: 'invalid-credential');
+    expect(AuthService.friendlyError(error), 'Incorrect email or password.');
   });
 
-  testWidgets('FitTrack login screen renders', (WidgetTester tester) async {
+  testWidgets('FitTrack login screen renders email and password login only', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
     expect(find.text('FitTrack'), findsOneWidget);
     expect(find.text('LOG IN'), findsOneWidget);
-    expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Continue with phone number'), findsOneWidget);
+    expect(find.textContaining('Create an account'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('Continue with phone number'), findsNothing);
   });
 
-  testWidgets('phone sign-in screen requests an SMS code', (
+  testWidgets('MembershipQrCard displays member QR payload when active', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: PhoneSignInScreen()));
-
-    expect(find.text('Use your phone number'), findsOneWidget);
-    expect(find.text('SEND SMS CODE'), findsOneWidget);
-  });
-
-  testWidgets('temporary payment status opens a local demo receipt', (
-    WidgetTester tester,
-  ) async {
-    final payment = Payment(
-      id: 'demo-test',
-      userId: 'user-test',
-      memberName: 'Demo Member',
-      type: 'membership',
-      referenceId: 'plan-test',
-      description: 'Monthly plan',
-      subtotal: 100,
-      discount: 0,
-      amount: 100,
-      method: 'temporary_demo',
-      status: 'paid',
-      mode: 'temporary',
-      receiptNo: 'DEMO-test',
+    final user = AppUser(
+      uid: 'uid12345',
+      fullName: 'Alex Santos',
+      email: 'alex@example.com',
+      phone: '09171234567',
+      role: UserRole.member,
+      active: true,
+      memberId: 'FT-UID12345',
+      membershipStatus: 'active',
+      membershipPlanName: 'Monthly Plan',
+      membershipCode: 'MEM-001',
+      membershipEnd: DateTime.now().add(const Duration(days: 15)),
     );
 
     await tester.pumpWidget(
       MaterialApp(
-        home: PaymentStatusScreen(paymentId: payment.id, demoPayment: payment),
+        home: Scaffold(body: MembershipQrCard(user: user)),
       ),
     );
 
-    expect(find.text('Demo payment successful'), findsOneWidget);
-    expect(find.textContaining('No money was collected'), findsOneWidget);
-
-    await tester.tap(find.text('VIEW DEMO RECEIPT'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Temporary demo receipt — no charge'), findsOneWidget);
-    expect(find.text('Local-only demo (no payment saved)'), findsOneWidget);
+    expect(find.text('Alex Santos'), findsOneWidget);
+    expect(find.text('Member ID: FT-UID12345'), findsOneWidget);
+    expect(find.text('Monthly Plan'), findsOneWidget);
+    expect(find.text('NOT VALID\nfor check-in'), findsNothing);
   });
 }

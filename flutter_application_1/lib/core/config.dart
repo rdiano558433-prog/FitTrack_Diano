@@ -2,7 +2,7 @@
 ///
 /// Secrets (PayMongo secret key, Cloudinary API secret) are NEVER stored in
 /// the app. PayMongo keys live in Cloud Functions Secret Manager; Cloudinary
-/// uploads use a restricted *unsigned* upload preset.
+/// uploads use a restricted unsigned upload preset.
 class AppConfig {
   static const String appName = 'FitTrack';
   static const String functionsRegion = 'asia-southeast1';
@@ -17,16 +17,6 @@ class AppConfig {
   static const String cloudinaryUploadPreset = String.fromEnvironment(
     'CLOUDINARY_UPLOAD_PRESET',
     defaultValue: 'fittrack_unsigned',
-  );
-
-  static const String googleServerClientId = String.fromEnvironment(
-    'GOOGLE_SERVER_CLIENT_ID',
-  );
-
-  /// Defaults to local-only demo payments; set false to use the PayMongo flow.
-  static const bool temporaryPayments = bool.fromEnvironment(
-    'TEMPORARY_PAYMENTS',
-    defaultValue: true,
   );
 
   static const int cancelCutoffHours = 2;

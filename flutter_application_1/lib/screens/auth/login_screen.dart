@@ -4,7 +4,6 @@ import '../../core/theme.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/common.dart';
 import 'forgot_password_screen.dart';
-import 'phone_sign_in_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -20,24 +19,11 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   bool _obscure = true;
 
-  Future<void> _signInWithGoogle() async {
-    setState(() => _busy = true);
-    try {
-      await AuthService.signInWithGoogle();
-    } catch (e) {
-      if (mounted) {
-        showSnack(context, AuthService.friendlyError(e), error: true);
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  void _signInWithPhone() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const PhoneSignInScreen()),
-    );
+  @override
+  void dispose() {
+    _email.dispose();
+    _pass.dispose();
+    super.dispose();
   }
 
   Future<void> _submit() async {
@@ -164,42 +150,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Row(
-                  children: [
-                    Expanded(child: Divider(color: Colors.white30)),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'OR',
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    ),
-                    Expanded(child: Divider(color: Colors.white30)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _signInWithGoogle,
-                  icon: const Icon(Icons.account_circle_outlined),
-                  label: const Text('Continue with Google'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white70),
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _signInWithPhone,
-                  icon: const Icon(Icons.phone_android),
-                  label: const Text('Continue with phone number'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white70),
-                    minimumSize: const Size.fromHeight(48),
                   ),
                 ),
                 const SizedBox(height: 12),

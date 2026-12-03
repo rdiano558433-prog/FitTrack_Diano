@@ -3,9 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/formatters.dart';
-import '../../core/config.dart';
 import '../../core/theme.dart';
-import '../../models/payment.dart';
 import '../../models/membership_plan.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/functions_service.dart';
@@ -42,7 +40,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _promo = TextEditingController();
-  String _method = AppConfig.temporaryPayments ? 'temporary_demo' : 'gcash';
+  String _method = 'gcash';
   double _discount = 0;
   String? _appliedCode;
   bool _busy = false;
@@ -53,10 +51,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     'card': ('Credit / Debit Card', Icons.credit_card),
     'bank': ('Online Banking (BPI / UBP)', Icons.account_balance),
     'qrph': ('QR Ph', Icons.qr_code),
-  };
-
-  static const temporaryMethod = {
-    'temporary_demo': ('Temporary demo (no charge)', Icons.science_outlined),
   };
 
   @override
@@ -88,64 +82,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _pay() async {
     setState(() => _busy = true);
     try {
-      if (AppConfig.temporaryPayments) {
-        final user = context.read<AuthProvider>().user!;
-        final now = DateTime.now();
-        final paymentId = 'demo-${now.microsecondsSinceEpoch}';
-        final payment = Payment(
-          id: paymentId,
-          userId: user.uid,
-          memberName: user.fullName,
-          type: widget.type,
-          referenceId: widget.referenceId,
-          description: widget.title,
-          subtotal: widget.amount,
-          discount: _discount,
-          amount: (widget.amount - _discount)
-              .clamp(0, double.infinity)
-              .toDouble(),
-          promoCode: _appliedCode,
-          method: 'temporary_demo',
-          status: 'demo',
-          mode: 'temporary',
-          receiptNo: 'DEMO-${now.millisecondsSinceEpoch}',
-          paidAt: now,
-          createdAt: now,
-        );
-        if (!mounted) return;
-        await Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                PaymentStatusScreen(paymentId: paymentId, demoPayment: payment),
-          ),
-        );
-      } else {
-        final r = await Api.createCheckout(
-          type: widget.type,
-          referenceId: widget.referenceId,
-          method: _method,
-          promoCode: _appliedCode,
-        );
-        final url = Uri.parse(r['checkoutUrl']);
+      final r = await Api.createCheckout(
+        type: widget.type,
+        referenceId: widget.referenceId,
+        method: _method,
+        promoCode: _appliedCode,
+      );
+      final checkoutUrl = r['checkoutUrl'] as String?;
+      if (checkoutUrl != null && checkoutUrl.isNotEmpty) {
         final opened = await launchUrl(
-          url,
+          Uri.parse(checkoutUrl),
           mode: LaunchMode.externalApplication,
         );
         if (!opened) {
           throw Exception('Could not open the PayMongo checkout page.');
         }
-        if (!mounted) return;
-        await Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => PaymentStatusScreen(
-              paymentId: r['paymentId'],
-              checkoutUrl: r['checkoutUrl'],
-            ),
-          ),
-        );
       }
+      if (!mounted) return;
+      await Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentStatusScreen(
+            paymentId: r['paymentId'],
+            checkoutUrl: checkoutUrl,
+          ),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         showSnack(
@@ -163,9 +125,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user!;
     final total = (widget.amount - _discount).clamp(0, double.infinity);
-    final paymentMethods = AppConfig.temporaryPayments
-        ? temporaryMethod
-        : gatewayMethods;
     DateTime? start, end;
     if (widget.plan != null) {
       final now = DateTime.now();
@@ -264,7 +223,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               groupValue: _method,
               onChanged: (v) => setState(() => _method = v!),
               child: Column(
-                children: paymentMethods.entries
+                children: gatewayMethods.entries
                     .map(
                       (e) => RadioListTile<String>(
                         value: e.key,
@@ -293,11 +252,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            AppConfig.temporaryPayments
-                ? 'Temporary demo only. No money will be collected, and this will not save or activate a payment, membership, or booking in Firebase.'
-                : 'You will be redirected to PayMongo secure checkout (test mode). Your membership or booking activates only after PayMongo confirms the payment.',
-            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+          const Text(
+            'Processed via Cloud Functions (test mode or PayMongo checkout). Your membership or booking activates only after payment confirmation.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
           const SizedBox(height: 12),
           ElevatedButton.icon(
@@ -312,11 +269,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       color: Colors.white,
                     ),
                   )
-                : Text(
-                    AppConfig.temporaryPayments
-                        ? 'SIMULATE (NO CHARGE)'
-                        : 'PAY ${peso(total)}',
-                  ),
+                : Text('PAY ${peso(total)}'),
           ),
         ],
       ),
